@@ -1,0 +1,93 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: resume-analyzer-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: resume_analyzer
+      POSTGRES_USER: ${DB_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+    ports:
+      - "5432:5432"
+    volumes:
+      - resume_analyzer_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-postgres} -d resume_analyzer"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Free, local LLM — optional. Only starts if you run:
+  #   docker compose --profile local-llm up --build
+  # If you're using Groq (or OpenAI) instead, skip the profile flag entirely
+  # and these two services won't run at all.
+  ollama:
+    image: ollama/ollama:latest
+    container_name: resume-analyzer-ollama
+    restart: unless-stopped
+    profiles: ["local-llm"]
+    ports:
+      - "11434:11434"
+    volumes:
+      - resume_analyzer_ollama:/root/.ollama
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # One-shot job: downloads the model into the shared volume, then exits.
+  # Runs every startup but is a no-op if the model is already pulled.
+  ollama-pull:
+    image: ollama/ollama:latest
+    container_name: resume-analyzer-ollama-pull
+    profiles: ["local-llm"]
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: ollama:11434
+    volumes:
+      - resume_analyzer_ollama:/root/.ollama
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["ollama pull ${OLLAMA_MODEL:-llama3.1}"]
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: resume-analyzer-backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/resume_analyzer
+      DB_USERNAME: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      # Defaults to the local Ollama container. Override in .env to use
+      # Groq or OpenAI instead — see .env.example.
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-ollama-local}
+      OPENAI_API_URL: ${OPENAI_API_URL:-http://ollama:11434/v1/chat/completions}
+      OPENAI_MODEL: ${OPENAI_MODEL:-${OLLAMA_MODEL:-llama3.1}}
+      OPENAI_JSON_MODE: ${OPENAI_JSON_MODE:-false}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:3000}
+    ports:
+      - "8080:8080"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8080/api}
+    container_name: resume-analyzer-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
+
+volumes:
+  resume_analyzer_pgdata:
+  resume_analyzer_ollama:

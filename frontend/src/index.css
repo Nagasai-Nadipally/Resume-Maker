@@ -1,0 +1,72 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  @apply bg-navy text-parchment font-sans antialiased;
+}
+
+::selection {
+  @apply bg-gold/30 text-parchment;
+}
+
+/* Visible keyboard focus everywhere, styled to match the system */
+:focus-visible {
+  outline: 2px solid #C9A227;
+  outline-offset: 2px;
+}
+
+/* Perforated tear line between the ticket body and its stub */
+.perforation {
+  position: relative;
+  border-top: 2px dashed rgba(16, 31, 60, 0.25);
+}
+.perforation::before,
+.perforation::after {
+  content: '';
+  position: absolute;
+  top: -10px;
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: #101F3C;
+}
+.perforation::before { left: -10px; }
+.perforation::after { right: -10px; }
+
+/* Rubber-stamp verdict, slightly rotated like it was hand-stamped */
+.stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: 3px solid currentColor;
+  border-radius: 0.5rem;
+  padding: 0.35rem 0.9rem;
+  font-family: '"IBM Plex Mono"', monospace;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transform: rotate(-4deg);
+  opacity: 0.92;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@keyframes flap-in {
+  0% { opacity: 0; transform: translateY(6px) rotateX(40deg); }
+  100% { opacity: 1; transform: translateY(0) rotateX(0deg); }
+}
+.flap-in {
+  animation: flap-in 0.5s ease-out both;
+}
