@@ -1,6 +1,6 @@
-# AI-Powered Resume Analyzer
+# Resume Maker
 
-Full-stack app that compares a resume against a job description and returns an
+Full-stack AI app that compares a resume against a job description and returns an
 ATS match score, matching/missing skills, an experience summary, improvement
 suggestions, and rewritten bullet points.
 
